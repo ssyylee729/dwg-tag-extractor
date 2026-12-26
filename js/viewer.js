@@ -1,5 +1,6 @@
 // 도면을 캔버스에 그린다. 확대/이동과 형광펜 표시를 맡는다.
 const FONT = '"Arial Narrow", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const PATH = '#ffc24d'; // 선택한 라인의 추적 경로
 const CAP = 0.72; // CAD 글자 높이는 대문자 높이라서 글꼴 크기로 환산한다
 
 export class Viewer {
@@ -9,6 +10,7 @@ export class Viewer {
     this.onPick = onPick;
     this.marks = [];
     this.selected = null;
+    this.path = [];
     this.view = { x: 0, y: 0, k: 1 };
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.bindPointer();
@@ -17,6 +19,7 @@ export class Viewer {
   load(drawing) {
     this.texts = drawing.texts;
     this.bounds = mainBounds(drawing);
+    this.path = [];
     this.origin = { x: this.bounds.x0, y: this.bounds.y0 };
     this.strokes = groupPaths(drawing.strokes, this.origin, false);
     this.fills = groupPaths(drawing.fills, this.origin, true);
@@ -77,7 +80,11 @@ export class Viewer {
     const own = this.marks.filter((m) => m.rowId === rowId);
     const mark = own[index % own.length];
     this.focus = mark || null;
-    if (mark) {
+    if (mark && this.path.length) {
+      // 라인은 소스부터 타겟까지 한눈에 보이게 한다.
+      const xs = this.path.flatMap((p) => [p[0], p[2]]), ys = this.path.flatMap((p) => [p[1], p[3]]), m = this.texts[mark.members[0]].h * 12;
+      this.show({ x0: Math.min(...xs) - m, x1: Math.max(...xs) + m, y0: Math.min(...ys) - m, y1: Math.max(...ys) + m }, 1);
+    } else if (mark) {
       const { box } = mark, m = Math.max(this.texts[mark.members[0]].h * 16, (box.x1 - box.x0) * 1.2);
       this.show({ x0: box.x0 - m, x1: box.x1 + m, y0: box.y0 - m * 0.6, y1: box.y1 + m * 0.6 }, 1);
     } else this.draw();
@@ -107,6 +114,11 @@ export class Viewer {
     const sx = (x) => (x - v.x) * v.k, sy = (y) => (v.y - y) * v.k;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.path.length) {
+      ctx.beginPath();
+      for (const [x0, y0, x1, y1] of this.path) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); }
+      ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.strokeStyle = PATH; ctx.stroke(); ctx.lineCap = 'butt';
+    }
     for (const m of this.marks) {
       const x = sx(m.box.x0), y = sy(m.box.y1), w = (m.box.x1 - m.box.x0) * v.k, h = (m.box.y1 - m.box.y0) * v.k;
       if (x > this.w || y > this.h || x + w < 0 || y + h < 0) continue;

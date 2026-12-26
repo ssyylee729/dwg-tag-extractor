@@ -1,6 +1,7 @@
 import { LibreDwg, Dwg_File_Type } from '../vendor/libredwg-web/dist/libredwg-web.js';
 import { flatten } from './geometry.js';
 import { extractTags } from './extract.js';
+import { traceLines } from './trace.js';
 
 self.onmessage = async ({ data: buffer }) => {
   try {
@@ -11,6 +12,7 @@ self.onmessage = async ({ data: buffer }) => {
     if (!dwg) throw new Error('unreadable');
     const { circles, ...drawing } = flatten(lib.convert(dwg));
     const rows = extractTags(drawing.texts, circles);
+    traceLines(rows, drawing);
     const transfer = [...drawing.strokes, ...drawing.fills].map((s) => s.pts.buffer);
     self.postMessage({ drawing, rows }, transfer);
   } catch (err) {

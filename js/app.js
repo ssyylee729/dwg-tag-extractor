@@ -59,6 +59,8 @@ function show(data) {
 function refresh() { renderFilters(); renderRows(); renderMarks(); }
 
 function renderMarks() {
+  const chosen = rows.find((r) => r.id === selected);
+  viewer.path = chosen?.category === 'line' ? chosen.path || [] : [];
   viewer.setMarks(rows.filter((r) => r.category !== 'other' || r.id === selected)
     .flatMap((r) => r.locs.map((members) => ({ rowId: r.id, members, color: COLOR[r.category] }))));
 }
@@ -79,12 +81,24 @@ function renderFilters() {
 function visibleRows() {
   const q = $('search').value.trim().toUpperCase(), review = $('only-review').checked;
   return rows.filter((r) => (filter === 'all' ? r.category !== 'other' : r.category === filter)
-    && (!review || r.note) && (!q || `${r.tag} ${r.name}`.toUpperCase().includes(q)));
+    && (!review || r.note) && (!q || `${r.tag} ${r.name} ${r.source || ''} ${r.target || ''}`.toUpperCase().includes(q)));
 }
 
 function describe(r) {
-  if (r.category === 'line') return [r.size && `구경 ${r.size}`, r.service && `유체 ${r.service}`, r.spec && `스펙 ${r.spec}`].filter(Boolean).join(', ');
-  return r.name;
+  if (r.category !== 'line') return r.name;
+  const box = el('div', { className: 'flow' });
+  for (const [key, label] of [['source', '소스'], ['target', '타겟']]) {
+    const input = el('input', { value: r[key] || '', title: r[key] || '', placeholder: '없음', spellcheck: false });
+    input.onclick = (e) => e.stopPropagation();
+    input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+    input.onchange = () => { r[key] = input.value.trim(); unsaved = true; };
+    box.append(el('label', {}, `${label} `, input));
+  }
+  const swap = el('button', { type: 'button', title: '소스와 타겟 맞바꾸기' }, '⇅');
+  swap.setAttribute('aria-label', `${r.tag} 소스와 타겟 맞바꾸기`);
+  swap.onclick = (e) => { e.stopPropagation(); [r.source, r.target] = [r.target, r.source]; unsaved = true; renderRows(); };
+  box.append(swap);
+  return box;
 }
 
 function renderRows() {
@@ -155,6 +169,7 @@ function pickFromDrawing(id) {
     renderFilters(); renderRows();
   }
   visit = 0;
+  renderMarks();
   viewer.highlight(id);
   $('rows').querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'center' });
 }
@@ -166,7 +181,7 @@ function exportExcel() {
   const sheet = (c, head, body) => ({ name: LABEL[c], rows: [[...head, ...tail], ...rows.filter((r) => r.category === c).map((r) => [...body(r), ...end(r)])] });
   const code = (r) => [r.tag, r.service, r.number];
   const blob = buildXlsx([
-    sheet('line', ['라인넘버', '구경', '유체', '번호', '스펙'], (r) => [r.tag, r.size, r.service, r.number, r.spec]),
+    sheet('line', ['라인넘버', '소스', '타겟', '구경', '유체', '번호', '스펙'], (r) => [r.tag, r.source || '', r.target || '', r.size, r.service, r.number, r.spec]),
     sheet('instrument', ['태그', '기능기호', '번호'], code),
     sheet('valve', ['태그', '기능기호', '번호'], code),
     sheet('equipment', ['태그', '구분', '번호', '이름'], (r) => [...code(r), r.name]),
