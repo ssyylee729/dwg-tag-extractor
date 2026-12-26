@@ -1,0 +1,6 @@
+*.dwg
+*.dxf
+*.bak
+*.xlsx
+.DS_Store
+node_modules/

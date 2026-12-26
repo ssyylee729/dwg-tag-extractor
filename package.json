@@ -1,0 +1,10 @@
+{
+  "name": "dwg-tag-extractor",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}
